@@ -19,10 +19,31 @@ const uploadRoutes = require("./routes/uploadRoutes");
 
 const app = express();
 
+// Allowed Frontend URLs
+const allowedOrigins = [
+  "http://localhost:3000",
+  "http://localhost:3001",
+  "https://salonbook-client-self.vercel.app",
+  "https://salonbook-client-bdca1qwgf-surovi.vercel.app",
+];
+
+if (process.env.CLIENT_URL) {
+  allowedOrigins.push(process.env.CLIENT_URL.replace(/\/+$/, ""));
+}
+
+// CORS Configuration
 app.use(
   cors({
-    origin: ["http://localhost:3000", "http://localhost:3001"],
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+
+      return callback(new Error("Not allowed by CORS"));
+    },
     credentials: true,
+    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
   })
 );
 
@@ -46,7 +67,7 @@ app.get("/api/health", (req, res) => {
   });
 });
 
-// Authentication Routes
+// API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/services", serviceRoutes);
 app.use("/api/appointments", appointmentRoutes);
@@ -58,11 +79,16 @@ app.use("/api/upload", uploadRoutes);
 const PORT = process.env.PORT || 8000;
 
 const startServer = async () => {
-  await connectDB();
+  try {
+    await connectDB();
 
-  app.listen(PORT, () => {
-    console.log(`SalonBook Server is running at http://localhost:${PORT}`);
-  });
+    app.listen(PORT, () => {
+      console.log(`SalonBook Server is running on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Server startup failed:", error);
+    process.exit(1);
+  }
 };
 
 startServer();
